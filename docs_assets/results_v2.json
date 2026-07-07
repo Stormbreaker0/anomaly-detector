@@ -1,0 +1,234 @@
+{
+  "AutoEncoder": {
+    "type": "reconstruction_autoencoder",
+    "n_params": 333955,
+    "epochs": 50,
+    "train_time_sec": 253.1,
+    "final_train_loss": 0.025441043078899384,
+    "final_train_mae": 0.0069239018484950066,
+    "final_train_ssim": 0.9560281038284302,
+    "thresholds_from_val_good": {
+      "p95": 0.1577337384223938,
+      "p98": 0.1805426925420761,
+      "p99": 0.18179531395435333,
+      "mad4": 0.16467313468456268
+    },
+    "image_level": {
+      "operating_threshold": 0.1646619290113449,
+      "accuracy": 0.6382978723404256,
+      "precision": 0.8333333333333334,
+      "recall": 0.23809523809523808,
+      "f1": 0.37037037037037035,
+      "roc_auc": 0.5677655677655677,
+      "confusion_matrix": [
+        [
+          25,
+          1
+        ],
+        [
+          16,
+          5
+        ]
+      ]
+    },
+    "pixel_level_segmentation": {
+      "pixel_roc_auc": 0.9210136515421052,
+      "segmentation_threshold_youden": 0.011459329165518284,
+      "mean_iou": 0.05204260716505609,
+      "mean_dice": 0.09803573022390263,
+      "region_overlap_recall": 0.8583379406037449
+    }
+  },
+  "UNetAutoEncoder": {
+    "type": "reconstruction_autoencoder",
+    "n_params": 1166659,
+    "epochs": 50,
+    "train_time_sec": 980.6,
+    "final_train_loss": 0.007558024022728205,
+    "final_train_mae": 0.0047210692428052425,
+    "final_train_ssim": 0.9896029829978943,
+    "thresholds_from_val_good": {
+      "p95": 0.07722389698028564,
+      "p98": 0.08638925105333328,
+      "p99": 0.09588290005922318,
+      "mad4": 0.08238118886947632
+    },
+    "image_level": {
+      "operating_threshold": 0.11066220700740814,
+      "accuracy": 0.5319148936170213,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "roc_auc": 0.37362637362637363,
+      "confusion_matrix": [
+        [
+          25,
+          1
+        ],
+        [
+          21,
+          0
+        ]
+      ]
+    },
+    "pixel_level_segmentation": {
+      "pixel_roc_auc": 0.7333492131574686,
+      "segmentation_threshold_youden": 0.011754482053220272,
+      "mean_iou": 0.027397088894151274,
+      "mean_dice": 0.05301641513068336,
+      "region_overlap_recall": 0.9629781373514059
+    }
+  },
+  "UNetAutoEncoderUpsampling": {
+    "type": "reconstruction_autoencoder",
+    "n_params": 1162947,
+    "epochs": 50,
+    "train_time_sec": 1014.9,
+    "final_train_loss": 0.014999818988144398,
+    "final_train_mae": 0.010205748490989208,
+    "final_train_ssim": 0.9802321791648865,
+    "thresholds_from_val_good": {
+      "p95": 0.11725140362977982,
+      "p98": 0.12496266514062881,
+      "p99": 0.1267995685338974,
+      "mad4": 0.14895863831043243
+    },
+    "image_level": {
+      "operating_threshold": 0.13822007924318314,
+      "accuracy": 0.5319148936170213,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "roc_auc": 0.41941391941391937,
+      "confusion_matrix": [
+        [
+          25,
+          1
+        ],
+        [
+          21,
+          0
+        ]
+      ]
+    },
+    "pixel_level_segmentation": {
+      "pixel_roc_auc": 0.6834745317250515,
+      "segmentation_threshold_youden": 0.008915446698665619,
+      "mean_iou": 0.02357544524269707,
+      "mean_dice": 0.04512179049354655,
+      "region_overlap_recall": 0.5947197684014729
+    }
+  },
+  "InpaintingAutoEncoder": {
+    "type": "reconstruction_autoencoder",
+    "n_params": 333955,
+    "epochs": 50,
+    "train_time_sec": 265.1,
+    "final_train_loss": 0.04487324506044388,
+    "final_train_mae": 0.012810556218028069,
+    "final_train_ssim": 0.9230630397796631,
+    "thresholds_from_val_good": {
+      "p95": 0.1995610147714615,
+      "p98": 0.22542057931423187,
+      "p99": 0.24419312179088593,
+      "mad4": 0.21274088323116302
+    },
+    "image_level": {
+      "operating_threshold": 0.21874533593654633,
+      "accuracy": 0.574468085106383,
+      "precision": 0.6666666666666666,
+      "recall": 0.09523809523809523,
+      "f1": 0.16666666666666666,
+      "roc_auc": 0.5311355311355311,
+      "confusion_matrix": [
+        [
+          25,
+          1
+        ],
+        [
+          19,
+          2
+        ]
+      ]
+    },
+    "pixel_level_segmentation": {
+      "pixel_roc_auc": 0.9264221329088519,
+      "segmentation_threshold_youden": 0.011164423078298569,
+      "mean_iou": 0.05831741427580367,
+      "mean_dice": 0.10909156219538652,
+      "region_overlap_recall": 0.8861633108742674
+    }
+  },
+  "MemAEAutoEncoder": {
+    "type": "reconstruction_autoencoder",
+    "n_params": 346755,
+    "epochs": 50,
+    "train_time_sec": 268.9,
+    "final_train_loss": 0.029883181676268578,
+    "final_train_mae": 0.007654991932213306,
+    "final_train_ssim": 0.949709415435791,
+    "thresholds_from_val_good": {
+      "p95": 0.21831223368644714,
+      "p98": 0.2530873715877533,
+      "p99": 0.277503103017807,
+      "mad4": 0.24150213599205017
+    },
+    "image_level": {
+      "operating_threshold": 0.3078771382570267,
+      "accuracy": 0.5531914893617021,
+      "precision": 0.5,
+      "recall": 0.047619047619047616,
+      "f1": 0.08695652173913043,
+      "roc_auc": 0.47985347985347987,
+      "confusion_matrix": [
+        [
+          25,
+          1
+        ],
+        [
+          20,
+          1
+        ]
+      ]
+    },
+    "pixel_level_segmentation": {
+      "pixel_roc_auc": 0.9081130938576365,
+      "segmentation_threshold_youden": 0.010738721117377281,
+      "mean_iou": 0.0525815004854497,
+      "mean_dice": 0.09896042469067139,
+      "region_overlap_recall": 0.8832784514980692
+    }
+  },
+  "PatchCoreLite": {
+    "type": "pretrained_feature_embedding (no backprop training)",
+    "n_params": 80960,
+    "memory_bank_size": 8000,
+    "epochs": 0,
+    "train_time_sec": 5.3,
+    "image_level": {
+      "operating_threshold": 26.580869674682617,
+      "accuracy": 0.6595744680851063,
+      "precision": 0.8571428571428571,
+      "recall": 0.2857142857142857,
+      "f1": 0.42857142857142855,
+      "roc_auc": 0.7783882783882784,
+      "confusion_matrix": [
+        [
+          25,
+          1
+        ],
+        [
+          15,
+          6
+        ]
+      ]
+    },
+    "pixel_level_segmentation": {
+      "pixel_roc_auc": 0.9900942795802784,
+      "segmentation_threshold_youden": 15.970542907714844,
+      "mean_iou": 0.1658450472830613,
+      "mean_dice": 0.27977232543153807,
+      "region_overlap_recall": 0.9738152345135603
+    }
+  }
+}
