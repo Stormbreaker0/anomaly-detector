@@ -78,7 +78,31 @@ con stride 2 è inoltre una nota fonte di artefatti a scacchiera
 ("checkerboard artifacts") nelle ricostruzioni, che si traducono in rumore a
 griglia nelle heatmap.
 
-### 2.2 `UNetAutoEncoder` — U-Net con skip connection: **bug bloccante**
+
+### 2.2 `VariationalAutoEncoder` — baseline plain, nessuna skip connection
+
+![Architettura VariationalAutoEncoder](docs_assets/arch_VariationalAutoEncoder.png)
+
+Variational AutoEncoder (Kingma & Welling, "Auto-Encoding Variational
+Bayes", ICLR 2014), allineato architetturalmente ad AutoEncoder: stesso
+encoder backbone a 4 blocchi (32->64->128->256 filtri, bottleneck
+spaziale 16x16 con input 256x256) e stesso decoder speculare a 4 stadi
+di Conv2DTranspose. A differenza di AutoEncoder, l'encoder non produce
+un codice latente deterministico: produce due teste separate (mu,
+logvar) sullo stesso feature map spaziale 16x16, da cui si campiona
+z = mu + sigma * eps (reparameterization trick) durante il training.
+
+Latente mantenuto CONVOLUZIONALE (non appiattito in vettore) per
+restare compatibile con tutta la pipeline di mappe d'errore
+pixel-level (heatmap, segmentazione) già usata per gli altri modelli.
+
+La KL-divergence verso il prior N(0,I) viene aggiunta via self.add_loss
+dentro call(): Keras la somma automaticamente alla loss di
+ricostruzione compilata (compute_loss), nessun train_step custom
+necessario, esattamente come per AutoEncoder/UNetAutoEncoder.
+
+
+### 2.3 `UNetAutoEncoder` — U-Net con skip connection: **bug bloccante**
 
 ![Architettura UNetAutoEncoder](docs_assets/arch_UNetAutoEncoder.png)
 
@@ -128,7 +152,7 @@ ma i tensori di skip `s1`/`s2`/`s3` stessi (i livelli più superficiali, quindi
 più vicini al pixel raw) non passano da nessun dropout: è il livello più a
 rischio "leak-through". Le metriche in §5 confermano questa dinamica.
 
-### 2.3 `UNetAutoEncoderUpsampling` — stessa topologia, due scelte migliori
+### 2.4 `UNetAutoEncoderUpsampling` — stessa topologia, due scelte migliori
 
 ![Architettura UNetAutoEncoderUpsampling](docs_assets/arch_UNetAutoEncoderUpsampling.png)
 
@@ -144,7 +168,7 @@ Questa è la versione che di fatto "funziona" delle due varianti skip, ma
 essendo priva di qualunque regolarizzazione sui rami di skip è anche quella
 teoricamente più esposta al problema del leak-through descritto sopra.
 
-### 2.4 `InpaintingAutoEncoder` — RIAD-lite: si previene il leak-through lato dati, non lato architettura
+### 2.5 `InpaintingAutoEncoder` — RIAD-lite: si previene il leak-through lato dati, non lato architettura
 
 ![Architettura InpaintingAutoEncoder](docs_assets/arch_InpaintingAutoEncoder.png)
 
@@ -169,7 +193,7 @@ sola maschera casuale per step invece di un ensemble di maschere mediate in
 inferenza — scelta deliberata per restare efficiente su CPU e su un dataset
 di 227 immagini.
 
-### 2.5 `MemAEAutoEncoder` — bottleneck a memoria
+### 2.6 `MemAEAutoEncoder` — bottleneck a memoria
 
 ![Architettura MemAEAutoEncoder](docs_assets/arch_MemAEAutoEncoder.png)
 
@@ -191,7 +215,7 @@ attenzione (aggiunta via `self.add_loss`, coefficiente `2e-4`) incoraggia
 ulteriormente la sparsità, come nell'articolo originale (Gong et al., ICCV
 2019).
 
-### 2.6 `PatchCoreLite` — feature embedding pre-addestrate, nessun training per backprop
+### 2.7 `PatchCoreLite` — feature embedding pre-addestrate, nessun training per backprop
 
 ![Architettura PatchCoreLite](docs_assets/arch_PatchCoreLite.png)
 
