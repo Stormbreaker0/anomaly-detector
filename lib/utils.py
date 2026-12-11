@@ -330,7 +330,8 @@ def compute_pixel_threshold(model, dataset, percentile=99.5, gaussian_ksize=5):
     return float(np.percentile(all_pixel_errors, percentile))
 
 def segment_anomaly(original_img, reconstructed_img, threshold,
-                    gaussian_ksize=5, border_margin=3, min_area=5):
+                    gaussian_ksize=5, border_margin=3, min_area=5,
+                    error_offset=None):
     """
     Segmenta le regioni anomale e restituisce un'UNICA bounding box globale.
 
@@ -353,6 +354,8 @@ def segment_anomaly(original_img, reconstructed_img, threshold,
     reconstructed_img = np.asarray(reconstructed_img, dtype=np.float32)
 
     err_raw = np.mean(np.abs(original_img - reconstructed_img), axis=-1)
+    if error_offset is not None:
+        err_raw = np.maximum(err_raw - np.asarray(error_offset, dtype=np.float32), 0.0)
     err_smooth = cv2.GaussianBlur(err_raw, (gaussian_ksize, gaussian_ksize), 0)
     mask = (err_smooth > threshold).astype(np.uint8)
 
@@ -421,7 +424,7 @@ def get_all_bboxes(mask, min_area=5):
 def plot_anomaly_results(model, dataset, pixel_threshold,
                           title="Risultati Anomaly Detection", max_images=4,
                           gaussian_ksize=5, border_margin=3, min_area=5,
-                          err_vmax=None, err_vmin=None):
+                          err_vmax=None, err_vmin=None, error_offset=None):
     """
     Funzione unificata di visualizzazione. Per un batch del dataset mostra
     5 colonne:
@@ -468,7 +471,8 @@ def plot_anomaly_results(model, dataset, pixel_threshold,
                 img, reco, pixel_threshold,
                 gaussian_ksize=gaussian_ksize,
                 border_margin=border_margin,
-                min_area=min_area
+                min_area=min_area,
+                error_offset=error_offset,
             )
             boxes = get_all_bboxes(mask, min_area=min_area)
             err_maps.append((img, reco, err_raw, mask, boxes))

@@ -1,0 +1,61 @@
+{
+  "protocol": "category-stratified 60/20/20 defects; common held-out test",
+  "image_size": [
+    128,
+    128
+  ],
+  "selected_image_score": {
+    "name": "top_2pct_mean",
+    "kind": "topk",
+    "fraction": 0.02
+  },
+  "validation_image_f1_by_score": {
+    "max": 0.8518518518518519,
+    "top_0.1pct_mean": 0.8928571428571429,
+    "top_0.5pct_mean": 0.9090909090909091,
+    "top_1pct_mean": 0.9090909090909091,
+    "top_2pct_mean": 0.9473684210526315,
+    "p99": 0.9473684210526315,
+    "p99.5": 0.9473684210526315,
+    "p99.9": 0.8813559322033898
+  },
+  "image_threshold_selection": "healthy validation image-score quantile",
+  "image_normal_quantile": 0.99,
+  "image_threshold": 0.010512319393455982,
+  "pixel_threshold_selection": "healthy validation pixel-error quantile",
+  "pixel_normal_quantile": 0.995,
+  "pixel_threshold": 0.006138243246823549,
+  "normal_error_floor_percentile": 99,
+  "image": {
+    "accuracy": 0.5555555555555556,
+    "precision": 0.5434782608695652,
+    "recall": 0.8928571428571429,
+    "f1": 0.6756756756756757,
+    "confusion_matrix": [
+      [
+        5,
+        21
+      ],
+      [
+        3,
+        25
+      ]
+    ]
+  },
+  "pixel": {
+    "precision": 0.3568161382383987,
+    "recall": 0.48393425238600213,
+    "f1_dice": 0.41076531875154704,
+    "iou": 0.258467376529152,
+    "confusion_matrix": [
+      [
+        849424,
+        16452
+      ],
+      [
+        9733,
+        9127
+      ]
+    ]
+  }
+}

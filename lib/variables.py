@@ -24,7 +24,7 @@ LR = 1e-4  # learning rate
 # calibrare EarlyStopping: non esiste un numero di epoche "giusto" identico
 # per tutti i modelli, dipende da quando il val_loss smette di migliorare.
 VALIDATION_SPLIT = 0.2
-EARLY_STOPPING_PATIENCE = 5
+EARLY_STOPPING_PATIENCE = 10
 
 NBINS = 256
 
