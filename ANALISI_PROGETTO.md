@@ -26,9 +26,9 @@ va lanciato dal notebook dedicato su una macchina con TF.
 | File | Ruolo | Stato |
 |---|---|---|
 | `models.py` | Le architetture del progetto: `AutoEncoder`, `VariationalAutoEncoder`, `ReconstructiveSubNetwork` + `DiscriminativeSubNetwork` (subnetwork di DRAEM), `DRAEM` | ✅ Definisce anche `IMG_HEIGHT`/`IMG_WIDTH`
-| `utils.py` | Plot, calcolo errori, valutazione; per DRAEM: `generate_perlin_noise`, `draem_augment`, `make_draem_dataset`, `calculate_anomaly_map_scores` | ✅ `evaluate_across_anomaly_categories` valuta un rilevatore su tutte le categorie di difetto MVTec, agnostico rispetto al tipo di score (`score_fn`) |
+| `utils.py` | Plot, preprocessing, calcolo errori e valutazione delle pipeline presenti | ✅ `evaluate_across_anomaly_categories` valuta un rilevatore su tutte le categorie di difetto MVTec, agnostico rispetto al tipo di score (`score_fn`) |
 | `Training_AE.ipynb` | Training/valutazione degli autoencoder ricostruttivi | ⚠️ La cella di import fa ancora riferimento a `lib.utils`/`lib.variables` (directory rimossa): da allineare a `models`/`utils` |
-| `Training_DRAEM.ipynb` | **Nuovo notebook.** Training/valutazione di `DRAEM`: config inline, augmentation Perlin con sanity-check visivo, fit con EarlyStopping, curve delle 3 componenti di loss, anomaly map qualitative, ROC-AUC per categoria | ➕ Aggiunto in questa sessione |
+| `Training_DRAEM.ipynb` | Training/valutazione di `DRAEM` | ❌ Non presente nel repository corrente |
 | `data/pill/*` | Dataset MVTec Pill | ⚠️ Non presente su questa macchina: i notebook si aspettano `data/pill/{train,test,ground_truth}` relativo alla repository |
 
 ---
@@ -91,15 +91,10 @@ congiuntamente (entrambe in `models.py`):
    dell'anomalia. Qui le skip sono *giuste*: il compito è segmentazione
    supervisionata (la ground truth sintetica esiste), non ricostruzione.
 
-**Anomalie simulate** (in `utils.py`, nessuna dipendenza esterna):
-`generate_perlin_noise` genera la forma della regione anomala da rumore
-Perlin sogliato (implementazione pure-numpy con fade di quinto grado);
-`draem_augment` la riempie con una patch "distrutta" di un'altra immagine
-del training set (rotazioni/flip, shuffle dei canali, jitter di
-luminosità/contrasto) alpha-blended con opacità `beta ~ U(0.1, 0.8)` — la
-variante self-supervised del paper, senza dataset di texture esterno (DTD).
-`make_draem_dataset` incapsula il tutto in un `tf.data.Dataset` di elementi
-`(augmented, (original, mask))`, con anomalie diverse ad ogni epoca.
+**Anomalie simulate**: le utility per generare anomalie sintetiche DRAEM sono
+state rimosse da `utils.py` perché non avevano chiamanti nel codice presente.
+Il notebook DRAEM citato in questa analisi non è incluso nel repository
+corrente.
 
 **Loss** (`train_step` custom, 3 componenti tracciate separatamente nella
 history: `l2_loss`, `ssim_loss`, `focal_loss`):
@@ -109,13 +104,11 @@ concentra il gradiente sui pixel anomali, rari e difficili.
 
 **Scoring**: lo score di anomalia per-immagine **non è** l'errore di
 ricostruzione ma il massimo della anomaly map predetta dopo mean-pool
-smoothing 21×21, come nel paper (`utils.calculate_anomaly_map_scores`,
-compatibile con `evaluate_across_anomaly_categories` via `score_fn`). La
-mappa è già in [0, 1]: la soglia naturale di segmentazione è 0.5, senza
-percentili calibrati su distribuzioni d'errore.
+smoothing 21×21, come nel paper. La mappa è già in [0, 1]: la soglia naturale
+di segmentazione è 0.5, senza percentili calibrati su distribuzioni d'errore.
 
-Training e valutazione nel notebook dedicato **`Training_DRAEM.ipynb`**
-(batch 4, `LR=1e-4` come nel paper, EarlyStopping su `val_loss`).
+Il training DRAEM non è eseguibile dal codice presente: il relativo notebook
+e le utility di augmentation non sono inclusi nella repository corrente.
 
 ---
 

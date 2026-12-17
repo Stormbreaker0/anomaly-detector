@@ -13,12 +13,19 @@ import random
 import numpy as np
 import tensorflow as tf
 import cv2
-from PIL import Image
 from sklearn.metrics import (
     accuracy_score, confusion_matrix, f1_score, precision_score, recall_score,
 )
 
 from lib.models import AutoEncoder, UNetSegmenter
+from lib.utils import (
+    augment_pair,
+    choose_dice_threshold,
+    dice_bce,
+    load_records,
+    load_rgb,
+    split_records,
+)
 from lib.variables import IMG_HEIGHT, IMG_WIDTH, SEED
 
 ROOT = Path("data/pill")
@@ -30,70 +37,12 @@ BATCH_SIZE = 8
 EPOCHS = 100
 
 
-def split_records(records, seed):
-    records = list(records)
-    random.Random(seed).shuffle(records)
-    n = len(records)
-    n_test = max(1, round(n * 0.2))
-    n_val = max(1, round(n * 0.2))
-    if n_test + n_val >= n:
-        n_test, n_val = 1, 1
-    boundary_train = n - n_val - n_test
-    boundary_val = n - n_test
-    return records[:boundary_train], records[boundary_train:boundary_val], records[boundary_val:]
-
-
-def load_rgb(path):
-    image = Image.open(path).convert("RGB")
-    image = image.resize((IMG_WIDTH, IMG_HEIGHT), Image.Resampling.BILINEAR)
-    return np.asarray(image, dtype=np.float32) / 255.0
-
-
-def load_mask(path):
-    image = Image.open(path).convert("L")
-    image = image.resize((IMG_WIDTH, IMG_HEIGHT), Image.Resampling.NEAREST)
-    return (np.asarray(image) > 0).astype(np.float32)[..., None]
-
-
-def load_records(records):
-    images = np.stack([load_rgb(row[0]) for row in records])
-    masks = np.stack([load_mask(row[1]) for row in records])
-    return images, masks
-
-
-def dice_bce(y_true, y_pred):
-    bce = tf.reduce_mean(tf.keras.losses.binary_crossentropy(y_true, y_pred))
-    axes = (1, 2, 3)
-    intersection = tf.reduce_sum(y_true * y_pred, axis=axes)
-    dice = (2.0 * intersection + 1.0) / (
-        tf.reduce_sum(y_true, axis=axes) + tf.reduce_sum(y_pred, axis=axes) + 1.0
-    )
-    return bce + 1.0 - tf.reduce_mean(dice)
-
-
 def autoencoder_loss(y_true, y_pred):
     l1 = tf.reduce_mean(tf.abs(y_true - y_pred))
     ssim_loss = tf.reduce_mean(
         1.0 - tf.image.ssim(y_true, y_pred, max_val=1.0)
     )
     return 0.8 * l1 + 0.2 * ssim_loss
-
-
-def choose_dice_threshold(masks, scores):
-    truth = masks.reshape(-1).astype(bool)
-    values = scores.reshape(-1)
-    candidates = np.unique(np.concatenate([
-        np.linspace(0.01, 0.99, 99),
-        np.quantile(values, np.linspace(0.5, 0.999, 101)),
-    ]))
-    dice_values = []
-    for threshold in candidates:
-        predicted = values >= threshold
-        dice_values.append(
-            2 * np.logical_and(predicted, truth).sum()
-            / (predicted.sum() + truth.sum() + 1e-8)
-        )
-    return float(candidates[int(np.argmax(dice_values))])
 
 
 def image_scores_from_maps(error_maps, spec):
@@ -106,17 +55,6 @@ def image_scores_from_maps(error_maps, spec):
     if spec["kind"] == "percentile":
         return np.percentile(flat, spec["percentile"], axis=1)
     raise ValueError("Unknown image score: {}".format(spec))
-
-
-def augment_pair(image, mask):
-    flip_lr = tf.random.uniform([]) < 0.5
-    flip_ud = tf.random.uniform([]) < 0.5
-    k = tf.random.uniform([], minval=0, maxval=4, dtype=tf.int32)
-    image = tf.cond(flip_lr, lambda: tf.image.flip_left_right(image), lambda: image)
-    mask = tf.cond(flip_lr, lambda: tf.image.flip_left_right(mask), lambda: mask)
-    image = tf.cond(flip_ud, lambda: tf.image.flip_up_down(image), lambda: image)
-    mask = tf.cond(flip_ud, lambda: tf.image.flip_up_down(mask), lambda: mask)
-    return tf.image.rot90(image, k), tf.image.rot90(mask, k)
 
 
 def augment_autoencoder_pair(image, target):

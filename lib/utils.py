@@ -9,6 +9,85 @@ import seaborn as sns
 from sklearn.metrics import accuracy_score, confusion_matrix, roc_curve, auc, classification_report
 import cv2
 from matplotlib.patches import Rectangle
+from lib.variables import IMG_HEIGHT, IMG_WIDTH
+
+
+def normalize_image(image):
+    return tf.cast(image, tf.float32) / 255.0
+
+
+def split_records(records, seed):
+    records = list(records)
+    random.Random(seed).shuffle(records)
+    n = len(records)
+    n_test = max(1, round(n * 0.2))
+    n_val = max(1, round(n * 0.2))
+    if n_test + n_val >= n:
+        n_test, n_val = 1, 1
+    train_end = n - n_val - n_test
+    val_end = n - n_test
+    return records[:train_end], records[train_end:val_end], records[val_end:]
+
+
+def load_rgb(path, image_size=(IMG_HEIGHT, IMG_WIDTH)):
+    image = Image.open(path).convert("RGB")
+    image = image.resize(
+        (image_size[1], image_size[0]), Image.Resampling.BILINEAR
+    )
+    return normalize_image(np.asarray(image)).numpy()
+
+
+def load_mask(path, image_size=(IMG_HEIGHT, IMG_WIDTH)):
+    image = Image.open(path).convert("L")
+    image = image.resize(
+        (image_size[1], image_size[0]), Image.Resampling.NEAREST
+    )
+    return (np.asarray(image) > 0).astype(np.float32)[..., None]
+
+
+def load_records(records, image_size=(IMG_HEIGHT, IMG_WIDTH)):
+    images = np.stack([load_rgb(row[0], image_size) for row in records])
+    masks = np.stack([load_mask(row[1], image_size) for row in records])
+    return images, masks
+
+
+def dice_bce(y_true, y_pred):
+    bce = tf.reduce_mean(tf.keras.losses.binary_crossentropy(y_true, y_pred))
+    axes = (1, 2, 3)
+    intersection = tf.reduce_sum(y_true * y_pred, axis=axes)
+    dice = (2.0 * intersection + 1.0) / (
+        tf.reduce_sum(y_true, axis=axes) + tf.reduce_sum(y_pred, axis=axes) + 1.0
+    )
+    return bce + 1.0 - tf.reduce_mean(dice)
+
+
+def augment_pair(image, mask):
+    flip_lr = tf.random.uniform([]) < 0.5
+    flip_ud = tf.random.uniform([]) < 0.5
+    k = tf.random.uniform([], minval=0, maxval=4, dtype=tf.int32)
+    image = tf.cond(flip_lr, lambda: tf.image.flip_left_right(image), lambda: image)
+    mask = tf.cond(flip_lr, lambda: tf.image.flip_left_right(mask), lambda: mask)
+    image = tf.cond(flip_ud, lambda: tf.image.flip_up_down(image), lambda: image)
+    mask = tf.cond(flip_ud, lambda: tf.image.flip_up_down(mask), lambda: mask)
+    return tf.image.rot90(image, k), tf.image.rot90(mask, k)
+
+
+def choose_dice_threshold(masks, scores):
+    truth = masks.reshape(-1).astype(bool)
+    values = scores.reshape(-1)
+    candidates = np.unique(np.concatenate([
+        np.linspace(0.01, 0.99, 99),
+        np.quantile(values, np.linspace(0.5, 0.999, 101)),
+    ]))
+    dice_values = []
+    for threshold in candidates:
+        predicted = values >= threshold
+        denominator = predicted.sum() + truth.sum()
+        dice_values.append(
+            0.0 if denominator == 0 else
+            2 * np.logical_and(predicted, truth).sum() / denominator
+        )
+    return float(candidates[int(np.argmax(dice_values))])
 
 
 def load_cuda():
@@ -66,7 +145,7 @@ def plot_raw_images(dir_path, num_images=4, max_cols=4):
 
 
 def normalize(image):
-    image = tf.cast(image, tf.float32) / 255.0
+    image = normalize_image(image)
     return image, image
 
 
@@ -166,52 +245,6 @@ def calculate_reconstruction_errors(model, dataset, mode="max_local"):
     return np.array(errors)
 
 
-import numpy as np
-import tensorflow as tf
-
-def calculate_pixel_threshold(model, dataset, percentile=99.5):
-    """
-    Calcola una soglia per i pixel usando gli errori di ricostruzione
-    del validation set (composto da immagini sane).
-
-    Parameters
-    ----------
-    model : tf.keras.Model
-        Autoencoder.
-    dataset : tf.data.Dataset
-        Dataset di validazione.
-    percentile : float
-        Percentile da utilizzare (es. 99, 99.5, 99.9).
-
-    Returns
-    -------
-    float
-        Pixel threshold.
-    """
-    pixel_errors = []
-
-    for batch in dataset:
-        images = batch[0] if isinstance(batch, tuple) else batch
-
-        reconstructed = model(images, training=False)
-
-        abs_diff = tf.abs(images - reconstructed)
-
-        # errore medio sui canali (H, W)
-        error_map = tf.reduce_mean(abs_diff, axis=-1)
-
-        # raccoglie tutti i pixel del batch
-        pixel_errors.extend(error_map.numpy().ravel())
-
-    pixel_errors = np.array(pixel_errors)
-
-    threshold = np.percentile(pixel_errors, percentile)
-
-    print(f"Pixel threshold ({percentile}° percentile): {threshold:.6f}")
-
-    return threshold
-
-
 def evaluate_anomaly_detector(model, sane_dataset, defect_dataset, threshold):
     """
     Valuta l'autoencoder come classificatore binario (Sano vs Difettoso).
@@ -268,27 +301,6 @@ def evaluate_anomaly_detector(model, sane_dataset, defect_dataset, threshold):
     plt.tight_layout()
     plt.show()
 
-
-def apply_anomaly_overlay(original_img, mask,
-                          color=(1.0, 0.0, 0.0),
-                          alpha=0.45):
-    """
-    Evidenzia in rosso le regioni della maschera.
-    """
-
-    overlay = original_img.copy()
-
-    color = np.array(color, dtype=np.float32)
-
-    # maschera booleana 2D
-    idx = mask.astype(bool)
-
-    overlay[idx] = (
-        (1 - alpha) * overlay[idx]
-        + alpha * color
-    )
-
-    return np.clip(overlay, 0, 1)
 
 def compute_pixel_threshold(model, dataset, percentile=99.5, gaussian_ksize=5):
     """
@@ -576,270 +588,3 @@ def evaluate_across_anomaly_categories(score_fn, good_scores, base_path, img_hei
     plt.show()
 
     return results
-
-
-def compute_harmonic_inverse_histogram(image_dataset, num_samples=400):
-    """
-    Calcola il target H_mid^{-1} gestendo dinamicamente immagini RGB o scala di grigi.
-    """
-    percentiles = np.linspace(0, 100, 256)
-    quantiles_accumulator = None
-    count = 0
-    
-    for batch in image_dataset.take(num_samples):
-        samples = batch.numpy() if hasattr(batch, 'numpy') else batch
-        if samples.ndim == 3:
-            samples = [samples]
-            
-        for img in samples:
-            if count >= num_samples:
-                break
-            if img.ndim == 2:
-                img = np.expand_dims(img, axis=-1)
-                
-            num_channels = img.shape[-1]
-            if quantiles_accumulator is None:
-                quantiles_accumulator = np.zeros((256, num_channels))
-                
-            for c in range(num_channels):
-                quantiles_accumulator[:, c] += np.percentile(img[:, :, c], percentiles)
-            count += 1
-            
-        if count >= num_samples:
-            break
-            
-    return quantiles_accumulator / count
-
-
-def match_histogram_compiled(image, h_mid_inverse):
-    """
-    Applica il mapping di specifica dell'istogramma a una singola immagine
-    usando il target H_mid_inverse pre-calcolato.
-    """
-    matched_img = np.zeros_like(image)
-    percentiles = np.linspace(0, 100, 256)
-    
-    for c in range(3):
-        channel = image[:, :, c]
-        flattened = channel.ravel()
-        old_quantiles = np.percentile(flattened, percentiles)
-        pixel_percentiles = np.interp(flattened, old_quantiles, percentiles)
-        new_values = np.interp(pixel_percentiles, percentiles, h_mid_inverse[:, c])
-        matched_img[:, :, c] = new_values.reshape(channel.shape)
-
-    return matched_img
-        
-def generate_perlin_noise(height, width, min_scale_exp=0, max_scale_exp=5,
-                          threshold=0.7, rng=None):
-    """
-    Genera una maschera binaria di anomalia da rumore Perlin 2D
-    (implementazione pure-numpy, nessuna dipendenza esterna).
-
-    La risoluzione della griglia dei gradienti è campionata come potenza
-    di due 2**U(min_scale_exp, max_scale_exp) indipendente per asse (come
-    nell'augmentation di DRAEM): scale basse producono poche macchie
-    grandi, scale alte tante macchie piccole.
-
-    Parameters
-    ----------
-    height, width : int
-        Dimensioni della maschera.
-    min_scale_exp, max_scale_exp : int
-        Esponenti minimo/massimo della risoluzione (2**exp celle per asse).
-    threshold : float
-        Soglia sul rumore normalizzato in [0, 1]: i pixel sopra soglia
-        diventano anomalia. Con la normalizzazione min-max la maschera
-        non è mai completamente vuota.
-    rng : np.random.Generator, optional
-
-    Returns
-    -------
-    np.ndarray
-        Maschera binaria float32 di shape (height, width).
-    """
-    if rng is None:
-        rng = np.random.default_rng()
-
-    res_y = 2 ** int(rng.integers(min_scale_exp, max_scale_exp + 1))
-    res_x = 2 ** int(rng.integers(min_scale_exp, max_scale_exp + 1))
-
-    # Dimensioni interne multiple della risoluzione della griglia
-    pad_h = int(np.ceil(height / res_y) * res_y)
-    pad_w = int(np.ceil(width / res_x) * res_x)
-    d_y, d_x = pad_h // res_y, pad_w // res_x
-
-    grid = np.mgrid[0:res_y:1.0 / d_y, 0:res_x:1.0 / d_x].transpose(1, 2, 0) % 1
-    angles = 2 * np.pi * rng.random((res_y + 1, res_x + 1))
-    gradients = np.dstack((np.cos(angles), np.sin(angles)))
-
-    g00 = gradients[:-1, :-1].repeat(d_y, 0).repeat(d_x, 1)
-    g10 = gradients[1:, :-1].repeat(d_y, 0).repeat(d_x, 1)
-    g01 = gradients[:-1, 1:].repeat(d_y, 0).repeat(d_x, 1)
-    g11 = gradients[1:, 1:].repeat(d_y, 0).repeat(d_x, 1)
-
-    n00 = np.sum(np.dstack((grid[..., 0], grid[..., 1])) * g00, 2)
-    n10 = np.sum(np.dstack((grid[..., 0] - 1, grid[..., 1])) * g10, 2)
-    n01 = np.sum(np.dstack((grid[..., 0], grid[..., 1] - 1)) * g01, 2)
-    n11 = np.sum(np.dstack((grid[..., 0] - 1, grid[..., 1] - 1)) * g11, 2)
-
-    # Interpolazione smoothstep di quinto grado (fade di Perlin)
-    t = 6 * grid ** 5 - 15 * grid ** 4 + 10 * grid ** 3
-    n0 = n00 * (1 - t[..., 0]) + t[..., 0] * n10
-    n1 = n01 * (1 - t[..., 0]) + t[..., 0] * n11
-    noise = np.sqrt(2) * ((1 - t[..., 1]) * n0 + t[..., 1] * n1)
-    noise = noise[:height, :width]
-
-    noise = (noise - noise.min()) / (noise.max() - noise.min() + 1e-8)
-    return (noise > threshold).astype(np.float32)
-
-def draem_augment(image, source_pool, rng=None, anomaly_prob=0.5,
-                  beta_range=(0.1, 0.8), perlin_threshold=0.7):
-    """
-    Crea una coppia (immagine aumentata, maschera) per il training DRAEM
-    in modalità SELF-SUPERVISED: l'anomalia sintetica è una regione
-    Perlin riempita con una patch "distrutta" di un'altra immagine del
-    training set (nessun dataset di texture esterno tipo DTD).
-
-    Blending come nel paper: dentro la maschera M, con opacità beta,
-        I_aug = (1-M)*I + M*[(1-beta)*S + beta*I]
-
-    Parameters
-    ----------
-    image : np.ndarray
-        Immagine float32 in [0, 1], shape (H, W, 3).
-    source_pool : np.ndarray
-        Pool (N, H, W, 3) di immagini di training da usare come sorgente.
-    rng : np.random.Generator, optional
-    anomaly_prob : float
-        Probabilità di iniettare un'anomalia; altrimenti ritorna
-        l'immagine intatta con maschera zero (il modello deve vedere
-        anche esempi sani).
-    beta_range : tuple
-        Range dell'opacità del blending.
-    perlin_threshold : float
-        Soglia passata a generate_perlin_noise.
-
-    Returns
-    -------
-    (np.ndarray, np.ndarray)
-        (augmented (H, W, 3), mask (H, W, 1)), entrambe float32.
-    """
-    if rng is None:
-        rng = np.random.default_rng()
-
-    image = np.asarray(image, dtype=np.float32)
-    h, w = image.shape[:2]
-
-    if rng.random() > anomaly_prob:
-        return image.copy(), np.zeros((h, w, 1), dtype=np.float32)
-
-    mask = generate_perlin_noise(h, w, threshold=perlin_threshold, rng=rng)
-
-    # Sorgente self-supervised: un'altra immagine del pool, resa
-    # "estranea" con rotazioni/flip, shuffle dei canali e jitter
-    # di luminosità/contrasto.
-    src = np.asarray(source_pool[int(rng.integers(len(source_pool)))],
-                     dtype=np.float32)
-    src = np.rot90(src, k=int(rng.integers(4)))
-    if rng.random() < 0.5:
-        src = np.flip(src, axis=1)
-    src = src[..., rng.permutation(3)]
-    src = np.clip(src * rng.uniform(0.5, 1.5) + rng.uniform(-0.1, 0.1), 0.0, 1.0)
-    if src.shape[:2] != (h, w):
-        src = cv2.resize(src, (w, h), interpolation=cv2.INTER_LINEAR)
-
-    beta = rng.uniform(*beta_range)
-    m3 = mask[..., None]
-    augmented = image * (1.0 - m3) + m3 * ((1.0 - beta) * src + beta * image)
-    return augmented.astype(np.float32), m3.astype(np.float32)
-
-def make_draem_dataset(images, batch_size=8, shuffle=True, anomaly_prob=0.5,
-                       seed=None):
-    """
-    Costruisce il tf.data.Dataset per il training di DRAEM a partire dalle
-    sole immagini sane: ogni elemento e' (augmented, (original, mask)),
-    il formato atteso da DRAEM.train_step/test_step.
-
-    L'augmentation (draem_augment: maschera Perlin + sorgente
-    self-supervised presa dallo stesso pool) gira in numpy dentro
-    tf.numpy_function, quindi ad ogni epoca le anomalie simulate sono
-    diverse — e' il comportamento voluto: il modello non vede mai due
-    volte lo stesso difetto sintetico.
-
-    Parameters
-    ----------
-    images : np.ndarray
-        Immagini sane float32 in [0, 1], shape (N, H, W, 3). Usate sia
-        come esempi sia come pool sorgente per draem_augment.
-    batch_size : int
-    shuffle : bool
-        Rimescola gli indici ad ogni epoca (disattivare per validazione).
-    anomaly_prob : float
-        Passato a draem_augment.
-    seed : int, optional
-        Rende riproducibili shuffle e augmentation.
-
-    Returns
-    -------
-    tf.data.Dataset
-        Batch di (augmented (B,H,W,3), (original (B,H,W,3), mask (B,H,W,1))).
-    """
-    images = np.asarray(images, dtype=np.float32)
-    n, h, w, c = images.shape
-    rng = np.random.default_rng(seed)
-
-    def _augment_np(idx):
-        img = images[int(idx)]
-        aug, mask = draem_augment(img, images, rng=rng,
-                                  anomaly_prob=anomaly_prob)
-        return aug, img.copy(), mask
-
-    def _tf_map(idx):
-        aug, orig, mask = tf.numpy_function(
-            _augment_np, [idx], [tf.float32, tf.float32, tf.float32])
-        aug.set_shape((h, w, c))
-        orig.set_shape((h, w, c))
-        mask.set_shape((h, w, 1))
-        return aug, (orig, mask)
-
-    ds = tf.data.Dataset.from_tensor_slices(np.arange(n, dtype=np.int64))
-    if shuffle:
-        ds = ds.shuffle(n, seed=seed, reshuffle_each_iteration=True)
-    ds = ds.map(_tf_map, num_parallel_calls=tf.data.AUTOTUNE)
-    return ds.batch(batch_size).prefetch(tf.data.AUTOTUNE)
-
-def calculate_anomaly_map_scores(model, dataset, smoothing_ksize=21):
-    """
-    Score di anomalia per-immagine da un modello DRAEM: massimo della
-    anomaly map predetta dalla subnetwork discriminativa, dopo mean-pool
-    smoothing (come nel paper DRAEM), NON errore di ricostruzione.
-
-    Stessa firma di ritorno di calculate_reconstruction_errors, quindi
-    utilizzabile con evaluate_across_anomaly_categories via
-    score_fn=lambda ds: calculate_anomaly_map_scores(model, ds).
-
-    Parameters
-    ----------
-    model : DRAEM
-        Modello il cui call() ritorna (ricostruzione, maschera).
-    dataset : tf.data.Dataset
-        Batch di immagini (o tuple il cui primo elemento sono immagini).
-    smoothing_ksize : int
-        Lato del filtro di mean-pooling applicato alla mappa prima del
-        massimo (21 nel paper); riduce i falsi massimi da singolo pixel.
-
-    Returns
-    -------
-    np.ndarray
-        Uno score per immagine (piu' alto = piu' anomala).
-    """
-    scores = []
-    for batch in dataset:
-        imgs = batch[0] if isinstance(batch, tuple) else batch
-        _, masks = model(imgs, training=False)
-        maps = tf.nn.avg_pool2d(masks, ksize=smoothing_ksize,
-                                strides=1, padding="SAME")
-        scores.extend(tf.reduce_max(maps, axis=[1, 2, 3]).numpy())
-    return np.array(scores)
-
-    

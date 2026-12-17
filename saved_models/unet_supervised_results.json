@@ -1,0 +1,43 @@
+{
+  "protocol": "category-stratified 60/20/20 defect split; shared held-out test",
+  "seed": 42,
+  "image_size": [
+    128,
+    128
+  ],
+  "image_threshold": 0.00023797062750211003,
+  "pixel_threshold": 0.9600000000000001,
+  "image_threshold_selection": "maximum validation F1",
+  "image": {
+    "accuracy": 0.9074074074074074,
+    "precision": 0.9259259259259259,
+    "recall": 0.8928571428571429,
+    "f1": 0.9090909090909091,
+    "confusion_matrix": [
+      [
+        24,
+        2
+      ],
+      [
+        3,
+        25
+      ]
+    ]
+  },
+  "pixel": {
+    "precision": 0.9112244897959184,
+    "recall": 0.8522799575821846,
+    "f1_dice": 0.8807671232876713,
+    "iou": 0.7869382159988314,
+    "confusion_matrix": [
+      [
+        864310,
+        1566
+      ],
+      [
+        2786,
+        16074
+      ]
+    ]
+  }
+}
