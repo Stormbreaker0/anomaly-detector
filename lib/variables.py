@@ -14,8 +14,8 @@ PATH_TEST_ANOMALY = os.path.join(BASE_PATH, 'pill/test/', ANOMALY_TYPE)
 
 
 # Configurazione iperparametri della pipeline
-IMG_HEIGHT, IMG_WIDTH = 256, 256
-BATCH_SIZE = 4
+IMG_HEIGHT, IMG_WIDTH = 128, 128
+BATCH_SIZE = 8
 EPOCHS = 400  # tetto massimo: il numero di epoche effettivo lo decide EarlyStopping per modello
 MIN_NUM_DISPLAY_IMAGES = 8
 LR = 1e-4  # learning rate
@@ -25,9 +25,5 @@ LR = 1e-4  # learning rate
 # per tutti i modelli, dipende da quando il val_loss smette di migliorare.
 VALIDATION_SPLIT = 0.2
 EARLY_STOPPING_PATIENCE = 10
-
-NBINS = 256
-
-ANOMALY_PROB = 0.5        # probabilità di iniettare un'anomalia simulata
 
 SEED = 42

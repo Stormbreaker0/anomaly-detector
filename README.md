@@ -63,6 +63,22 @@ indipendente di immagini sane per la valutazione finale.
 In DRAEM la mappa è una probabilità per pixel e la visualizzazione usa soglia
 0.5.
 
+## Interfaccia web di inferenza
+
+Dalla root del repository, con l'ambiente attivato, avvia la pagina locale:
+
+```bash
+streamlit run app.py
+```
+
+Seleziona U-Net o Autoencoder, carica un'immagine PNG/JPG/BMP (massimo 20 MB)
+e scegli **Run inspection**. La pagina mostra il risultato, la heatmap, la
+maschera binaria e le bounding box delle regioni rilevate; dalla sidebar puoi
+attivare il tema scuro. I file dei modelli devono essere presenti in
+`saved_models/`; U-Net legge le soglie dal relativo file dei risultati, mentre
+Autoencoder usa le soglie salvate nel notebook `Training_AE.ipynb`.
+L'inferenza viene eseguita localmente.
+
 ## Risultati registrati
 
 ROC-AUC immagine per categoria, riportate dagli output salvati nei notebook
